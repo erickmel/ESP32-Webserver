@@ -1,0 +1,29 @@
+<html>
+  <body>
+    <h2>ESP32 LED Control</h2>
+    <button onclick="toggle('on')">Turn ON</button>
+    <button onclick="toggle('off')">Turn OFF</button>
+    <p>LED Status: <span id="ledStatus">unknown</span></p>
+
+    <script>
+      function toggle(state) {
+        fetch("/led?state=" + state)
+          .then(response => response.text())
+          .then(status => {
+            document.getElementById("ledStatus").innerText = status;
+          });
+      }
+
+      function refreshStatus() {
+        fetch("/status")
+          .then(response => response.text())
+          .then(status => {
+            document.getElementById("ledStatus").innerText = status;
+          });
+      }
+
+      setInterval(refreshStatus, 1000); // update every second
+      refreshStatus(); // get initial status
+    </script>
+  </body>
+</html>

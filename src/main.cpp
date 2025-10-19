@@ -1,6 +1,7 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include <Adafruit_NeoPixel.h>
+#include <LittleFS.h>
 
 #define NUM_LEDS 1
 #define LED_PIN 8
@@ -9,39 +10,40 @@
 const char* ssid = "Erick's Redmi Note 13"; 
 const char* password = "aaaa1234";
 
+bool ledState = false;
+
 WebServer server(80);
 
 Adafruit_NeoPixel strip(NUM_LEDS, LED_PIN, NEO_GRB + NEO_KHZ800);
 
-void handleRoot() {
-  String html = "<html><body>"
-                "<h2>ESP32 LED Control</h2>"
-                "<form action=\"/led\" method=\"POST\">"
-                "<button name=\"state\" value=\"on\">Turn ON</button>"
-                "<button name=\"state\" value=\"off\">Turn OFF</button>"
-                "</form>"
-                "</body></html>";
-  server.send(200, "text/html", html);
-}
-
 void handleLed() {
   String state = server.arg("state");
   if (state == "on") {
-    //digitalWrite(ledPin, HIGH);
     strip.setPixelColor(0, strip.Color(0, 0, 255));
     strip.show();
     delay(500);
-    server.send(200, "text/html", "LED is ON<br><a href='/'>Back</a>");
+    ledState = true;
   } else if (state == "off") {
-    //digitalWrite(ledPin, LOW);
-      // Off
     strip.setPixelColor(0, strip.Color(0, 0, 0));
     strip.show();
     delay(500);
-    server.send(200, "text/html", "LED is OFF<br><a href='/'>Back</a>");
-  } else {
-    server.send(400, "text/html", "Invalid state");
+    ledState = false;
   }
+  server.send(200, "text/plain", ledState ? "ON" : "OFF");
+}
+
+void handleStatus() {
+  server.send(200, "text/plain", ledState ? "ON" : "OFF");
+}
+
+void handleRoot() {
+  File file = LittleFS.open("/index.html", "r");
+  if (!file) {
+    server.send(500, "text/plain", "File not found");
+    return;
+  }
+  server.streamFile(file, "text/html");
+  file.close();
 }
 
 void setup() {
@@ -61,8 +63,13 @@ void setup() {
   Serial.println("\nConnected!");
   Serial.println(WiFi.localIP());
 
+  if (!LittleFS.begin(false)) {
+  Serial.println("Mount failed!");
+  return;
+  }
   server.on("/", handleRoot);
   server.on("/led", handleLed);
+  server.on("/status", handleStatus);
   server.begin();
 }
 
